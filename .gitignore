@@ -1,0 +1,11 @@
+node_modules/
+*.tgz
+*.log
+.DS_Store
+Thumbs.db
+
+# 内部安装笔记：含本机路径与端口，不进仓库
+INSTALL.md
+
+# 开发期截图
+shots/

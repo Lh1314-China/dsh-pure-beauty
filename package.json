@@ -1,0 +1,64 @@
+{
+  "name": "dsh-pure-beauty",
+  "version": "0.1.0",
+  "description": "纯美 — DeepSeek Harness 桌面端美化：壁纸、看板娘立绘、侧栏排版（跨面板区与底部动作区）、图标替换、主题微调，全部可回滚。",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "test",
+    "tools",
+    "DESIGN.md"
+  ],
+  "scripts": {
+    "test": "node test/settings.test.mjs",
+    "selfcheck": "node tools/selfcheck.mjs ."
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "deepseek-harness-plugin",
+    "theme",
+    "wallpaper",
+    "beautify",
+    "desktop",
+    "sidebar",
+    "customization",
+    "纯美",
+    "美化",
+    "壁纸",
+    "看板娘"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lh1314-China/dsh-pure-beauty.git"
+  },
+  "homepage": "https://github.com/Lh1314-China/dsh-pure-beauty#readme",
+  "bugs": {
+    "url": "https://github.com/Lh1314-China/dsh-pure-beauty/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  },
+  "license": "MIT"
+}
