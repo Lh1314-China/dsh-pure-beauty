@@ -113,25 +113,41 @@ window.__ModuleLoader__.load({
 
       const rawOrder = raw.order && typeof raw.order === 'object' ? raw.order : {}
       const candidateRows = Array.isArray(rawOrder.rows) ? rawOrder.rows : []
-      // Stable `p:` keys win over label fallbacks for the same row: an old
-      // `~纯美` record must never sort ahead of the panel's real id. When the
-      // shell's fiber chain yields no id at all, the `~` record is the only
-      // identity available, so it is kept instead of dropping the whole plan.
+      // Stable keys win over label fallbacks for the same row: an old `~纯美`
+      // record must never sort ahead of the panel's real id. When the shell's
+      // fiber chain yields no id at all, the `~` record is the only identity
+      // available, so it is kept instead of dropping the whole plan.
+      //
+      // WHY `f:` counts as stable: footer rows are saved as `f:p:<id>` and
+      // `f:~<label>`. Treating only `p:` as stable filed every footer row under
+      // labelRows and then appended the whole group, so a reload silently moved
+      // the footer seat to the end of the plan.
       const idRows = []
       const labelRows = []
       for (const item of candidateRows) {
         const row = normalizeRowRow(item)
         if (row === null) continue
-        if (row.key.startsWith('p:')) idRows.push(row)
+        if (row.key.startsWith('p:') || row.key.startsWith('f:')) idRows.push(row)
         else labelRows.push(row)
       }
-      const seenLabels = new Set()
+      // WHY label dedupe is scoped to the seat: two seats may legitimately hold
+      // a row with the same visible label (面板区一个「插件」、底部一个「插件」),
+      // and a global label set would drop one of them forever. Inside one seat,
+      // two stable keys sharing a label are the same rendered row seen twice
+      // (a re-registered entry), so the first one wins.
+      const stableLabels = new Set(idRows.map((row) => row.label).filter((label) => Boolean(label)))
       const seenKeys = new Set()
+      const seenSeatLabel = new Set()
       const rows = []
       for (const row of idRows.concat(labelRows)) {
-        if (seenLabels.has(row.label) || seenKeys.has(row.key)) continue
-        seenLabels.add(row.label)
+        if (seenKeys.has(row.key)) continue
+        const isStable = row.key.startsWith('p:') || row.key.startsWith('f:')
+        const seat = row.key.startsWith('f:') ? 'f' : 'p'
+        const seatLabel = seat + ':' + row.label
+        if (row.label && seenSeatLabel.has(seatLabel)) continue
+        if (!isStable && stableLabels.has(row.label)) continue
         seenKeys.add(row.key)
+        if (row.label) seenSeatLabel.add(seatLabel)
         rows.push(row)
         if (rows.length >= MAX_ORDER_ROWS) break
       }
@@ -230,6 +246,11 @@ window.__ModuleLoader__.load({
     function hasAnyDecor(settings) {
       const theme = settings.theme || DEFAULT_THEME
       const themeOn = theme.accent !== '' || theme.radius > 0 || theme.density !== DEFAULT_THEME.density
+      // WHY order counts: `applyOrder` is only reached when this returns true.
+      // Without this term, turning on the sidebar order alone saved the plan and
+      // said "已固定" in the panel while the page took the early-return branch
+      // and never wrote a single CSS `order` — the feature looked dead.
+      const orderOn = Boolean(settings.order && settings.order.enabled === true)
       return (
         isActive(settings) ||
         Object.keys(settings.icons || {}).length > 0 ||
@@ -243,7 +264,8 @@ window.__ModuleLoader__.load({
         // behind it, otherwise the layer is a no-op and must not keep the
         // stylesheet alive.
         (isActive(settings) && clampNumber(settings.glass, 0, 100, 0) > 0) ||
-        themeOn
+        themeOn ||
+        orderOn
       )
     }
 
@@ -1394,38 +1416,55 @@ window.__ModuleLoader__.load({
     /** Put a user icon on the row's glyph box and hide the contributor's own. */
     function applyIcons(settings) {
       const icons = settings.icons || {}
-      for (const row of panelRows()) {
-        const key = rowKey(row)
-        const label = rowLabel(row)
-        const glyph = row.querySelector('[class*="_panelGlyph"]')
-        if (glyph === null) continue
-        const dataUrl = icons[key] || icons['~' + label]
-        if (typeof dataUrl === 'string' && dataUrl.length > 0) {
-          if (glyph.style.backgroundImage !== 'url("' + dataUrl + '")') {
-            glyph.style.backgroundImage = 'url("' + dataUrl + '")'
+      // WHY both seats: the order editor offers 换图标 on a footer row too and
+      // saves its icon under `f:…`. Painting only the panel seat made that
+      // write invisible — the icon sat in storage forever and never rendered.
+      const seats = [
+        { rows: panelRows(), prefix: '' },
+        { rows: footerRows(), prefix: 'f:' },
+      ]
+      for (const seat of seats) {
+        for (const row of seat.rows) {
+          const key = seat.prefix + rowKey(row)
+          const label = rowLabel(row)
+          // `_panelGlyph` is the panel seat's box; the footer seat uses a
+          // different wrapper, so fall back to the row's own first svg/img.
+          const glyph =
+            row.querySelector('[class*="_panelGlyph"]') || row.querySelector('[class*="Glyph"]') || row.querySelector('svg,img')
+          if (glyph === null) continue
+          const dataUrl = icons[key] || icons['~' + label]
+          if (typeof dataUrl === 'string' && dataUrl.length > 0) {
+            if (glyph.style.backgroundImage !== 'url("' + dataUrl + '")') {
+              glyph.style.backgroundImage = 'url("' + dataUrl + '")'
+            }
+            glyph.setAttribute(ICON_ATTR, '')
+          } else if (glyph.hasAttribute(ICON_ATTR)) {
+            glyph.removeAttribute(ICON_ATTR)
+            glyph.style.backgroundImage = ''
           }
-          glyph.setAttribute(ICON_ATTR, '')
-        } else if (glyph.hasAttribute(ICON_ATTR)) {
-          glyph.removeAttribute(ICON_ATTR)
-          glyph.style.backgroundImage = ''
         }
       }
     }
 
     /** Undo the row stamps only (the stylesheet and root attribute are separate). */
     function clearRows() {
-      for (const row of panelRows()) {
-        const order = row.style.getPropertyValue('order')
-        // WHY the attribute: only a row this layer stamped is ours to clear. A
-        // plain `order` written by another rail plugin stays where it is.
-        if (order && (row.hasAttribute(ROW_ORDER_ATTR) || order === '9999')) {
-          row.style.removeProperty('order')
-        }
-        row.removeAttribute(ROW_ORDER_ATTR)
-        const glyph = row.querySelector('[class*="_panelGlyph"]')
-        if (glyph !== null && glyph.hasAttribute(ICON_ATTR)) {
-          glyph.removeAttribute(ICON_ATTR)
-          glyph.style.backgroundImage = ''
+      // WHY both seats: `applyOrder` stamps the footer seat as well, so clearing
+      // only the panel seat left a stale `order` on the footer row after the
+      // user turned the feature off — the row stayed where the plan put it.
+      for (const seatRows of [panelRows(), footerRows()]) {
+        for (const row of seatRows) {
+          const order = row.style.getPropertyValue('order')
+          // WHY the attribute: only a row this layer stamped is ours to clear. A
+          // plain `order` written by another rail plugin stays where it is.
+          if (order && (row.hasAttribute(ROW_ORDER_ATTR) || order === '9999')) {
+            row.style.removeProperty('order')
+          }
+          row.removeAttribute(ROW_ORDER_ATTR)
+          const glyph = row.querySelector('[class*="_panelGlyph"]')
+          if (glyph !== null && glyph.hasAttribute(ICON_ATTR)) {
+            glyph.removeAttribute(ICON_ATTR)
+            glyph.style.backgroundImage = ''
+          }
         }
       }
     }
