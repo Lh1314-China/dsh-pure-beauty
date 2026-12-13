@@ -1,6 +1,6 @@
 {
   "name": "dsh-pure-beauty",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "纯美 — DeepSeek Harness 桌面端美化：壁纸、看板娘立绘、侧栏排版（跨面板区与底部动作区）、图标替换、主题微调，全部可回滚。",
   "type": "module",
   "exports": {
@@ -53,7 +53,9 @@
     "node": ">=20"
   },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
