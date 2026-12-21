@@ -46,7 +46,7 @@ dsh plugin --profile <profile> add dsh-pure-beauty
 
 | 项目 | 要求 |
 | --- | --- |
-| DSH | `>=0.2.0-rc.2` |
+| DSH | `>=0.2.0-rc.2 <0.5.0`（以 `package.json` 的 `engines.dsh` 为准；0.3.0-rc.4 上已完成加载与注册验证） |
 | 平台 | Windows / macOS / Linux 桌面端 |
 | 运行时 | 浏览器 `localStorage`，需要 WebP 编码（现代浏览器都有） |
 
@@ -58,12 +58,14 @@ dsh plugin --profile <profile> add dsh-pure-beauty
 
 ## 开发
 
+测试与自检脚本只在源码仓库里（发布包不含 `test/` 与 `tools/`）：
+
 ```bash
-npm test          # 32 项单元测试
-npm run selfcheck # 12 项运行时自检
+npm test          # 32 项单元测试（源码仓库）
+npm run selfcheck # 12 项运行时自检（源码仓库）
 ```
 
-设计契约、宿主 DOM 锚点、踩过的坑见 [DESIGN.md](DESIGN.md)。
+设计契约、宿主 DOM 锚点、踩过的坑见 [DESIGN.md](DESIGN.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可
 
